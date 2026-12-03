@@ -1,0 +1,81 @@
+[project]
+name = "pottsmix"
+version = "0.1.0"
+description = "Potts Mixture Model: A Python package for fitting Potts mixture models to protein multiple sequence alignments."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Xinqiang Ding", email = "Xinqiang.Ding@tufts.edu" }
+]
+requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "bayesmbar>=0.1.7",
+    "biopython>=1.88",
+    "jax>=0.11.2",
+    "numpy>=2.5.3",
+    "optax>=0.2.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/DingGroup/PottsMixtureModel"
+Repository = "https://github.com/DingGroup/PottsMixtureModel"
+Issues = "https://github.com/DingGroup/PottsMixtureModel/issues"
+
+[project.optional-dependencies]
+triton = [
+    "jax-triton>=0.4.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipython>=9.17.1",
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+]
+examples = [
+    "fair-esm>=2.0.0",
+    "gemmi>=0.7.5",
+    "logomaker>=0.8.7",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.0",
+    "pydssp>=0.9.1",
+    "pyyaml>=6.0.3",
+    "scipy>=1.18.1",
+    "torch>=2.14.0",
+]
+gpu = [
+    "jax[cuda12]>=0.11.2",
+]
+
+## torch from PyPI depends on CUDA 13 libraries, which collide with the CUDA 12
+## libraries of jax[cuda12] (both install nvidia/nccl) and need a newer driver;
+## take torch built for CUDA 12 instead
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint.isort]
+## sort pottsmix imports as first-party, also in example scripts outside src/
+known-first-party = ["pottsmix"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/pottsmix", "tests", "README.md", "LICENSE"]

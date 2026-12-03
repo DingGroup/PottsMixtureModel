@@ -1,0 +1,19 @@
+## inputs for rfah: the MSA in ./data, its query sequence, and the two reference
+## structures (./data/<pdb_id>.cif) with the residue range used for RMSD
+## (residue numbers start_seqid <= n < end_seqid; end_seqid is exclusive)
+msa_file:
+  rfah: "AF-P0AFW0-F1-msa_v6.a3m"
+
+query_seq:
+  rfah: "MQSWYLLYCKRGQLQRAQEHLERQAVNCLAPMITLEKIVRGKRTAVSEPLFPNYLFVEFDPEVIHTTTINATRGVSHFVRFGASPAIVPSAVIHQLSVYKPKDIVDPATPYPGDKVIITEGAFEGFQAIFTEPDGEARSMLLLNLINKEIKHSVKNTEFRKL"
+
+ref_structure:
+  rfah:
+    ref0:
+      pdb_id: "2LCL"
+      start_seqid: 115
+      end_seqid: 163
+    ref1:
+      pdb_id: "5OND"
+      start_seqid: 119
+      end_seqid: 154

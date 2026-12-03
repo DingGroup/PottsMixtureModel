@@ -1,0 +1,19 @@
+## inputs for kaib: the MSA in ./data, its query sequence, and the two reference
+## structures (./data/<pdb_id>.cif) with the residue range used for RMSD
+## (residue numbers start_seqid <= n < end_seqid; end_seqid is exclusive)
+msa_file:
+  kaib: "AF-Q79V61-F1-msa_v6.a3m"
+
+query_seq:
+  kaib: "MAPLRKTYVLKLYVAGNTPNSVRALKTLNNILEKEFKGVYALKVIDVLKNPQLAEEDKILATPTLAKVLPPPVRRIIGDLSNREKVLIGLDLLYEEIGDQAEDDLGLE"
+
+ref_structure:
+  kaib:
+    ref0:
+      pdb_id: "2QKE"
+      start_seqid: 6
+      end_seqid: 95
+    ref1:
+      pdb_id: "5JYT"
+      start_seqid: 7
+      end_seqid: 100

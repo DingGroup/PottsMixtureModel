@@ -1,0 +1,352 @@
+"""
+Comparison plots: Potts MLE vs. PottsMix EM  (1×3 figure)
+Data are generated from a single Potts model.
+
+Saved to ./output/comparison/comparison_L{L}_n{n}.{png,pdf,eps}
+
+  (a) Train and validation ΔLL in one panel (color=model, linestyle=train/validation)
+      → black dot marks the step each model peaks on validation LL
+  (b) Pearson r for h vs. true θ over training steps
+      (Potts + both PottsMix components)
+  (c) Pearson r for J vs. true θ over training steps
+      (Potts + both PottsMix components)
+"""
+
+import argparse
+import os
+import pickle
+
+import matplotlib.pyplot as plt
+import numpy as np
+import jax.tree_util as jtu
+import yaml
+from run_options import MIXTURE, POTTS
+
+from pottsmix.potts import compute_pearsonr
+
+## shared style file at examples/presentation.mplstyle
+plt.style.use(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../../../presentation.mplstyle"
+    )
+)
+
+
+parser = argparse.ArgumentParser(
+    description="Plot PottsMix against a single Potts model fit by MLE"
+)
+parser.add_argument("--L", type=int, default=10)
+parser.add_argument("--K", type=int, default=21)
+parser.add_argument("--num_train_seqs", type=int, default=30000)
+parser.add_argument(
+    "--si_row",
+    help="panel letters (e.g. ghi): restyle as a row of SI Figure S1 (mixture black in"
+    " the log-likelihood panel, blue for component 0 and orange for component 1; single"
+    " Potts model gray) and write comparison_L<L>_n<n>_si_row.*",
+)
+MIXTURE.add_arguments(parser)
+POTTS.add_arguments(parser)
+args = parser.parse_args()
+
+L = args.L
+K = args.K
+n = args.num_train_seqs
+lr = args.lr
+T_init = args.T_init
+anneal_steps = args.anneal_steps
+num_steps = args.num_train_steps
+
+mix_dir = MIXTURE.dir_name(args)
+potts_dir = POTTS.dir_name(args)
+
+# ── log-likelihood logs (already ΔLL relative to step 0) ─────────────────────
+with open(f"./output/{mix_dir}/ll_logs.pkl", "rb") as f:
+    mix_ll = pickle.load(f)
+with open(f"./output/{potts_dir}/ll_logs.pkl", "rb") as f:
+    potts_ll = pickle.load(f)
+
+# best seed by validation log-likelihood, selected by 04_evaluate_pottsmix.py
+with open(f"./output/{mix_dir}/best_seed_and_step.yaml", "r") as f:
+    mix_best_seed = int(yaml.safe_load(f)["best_seed"])
+
+mix_train = np.array(mix_ll["ll_train_log"][mix_best_seed])
+mix_val = np.array(mix_ll["ll_val_log"][mix_best_seed])
+
+potts_train = np.array(potts_ll["ll_train_log"][0])
+potts_val = np.array(potts_ll["ll_val_log"][0])
+
+steps = np.arange(num_steps + 1)
+mix_best_step = int(np.argmax(mix_val))
+potts_best_step = int(np.argmax(potts_val))
+
+print(
+    f"PottsMix  best validation step: {mix_best_step:4d}  ΔLL = {mix_val[mix_best_step]:.4f}"
+)
+print(
+    f"Potts MLE best validation step: {potts_best_step:4d}  ΔLL = {potts_val[potts_best_step]:.4f}"
+)
+
+# ── load correlation values from stored step pkl files ────────────────────────
+# PottsMix step k (k > 0) stores:
+#   corr = (rh0, rJ0, rh1, rJ1)  each component vs the single true param
+#   step 0 has no corr; initialize to 0.
+# Potts step k stores:
+#   corr = (rh, rJ)  single model vs the single true param
+
+print("Loading correlation logs from step pkl files...")
+
+mix_rh0 = np.zeros(num_steps + 1)
+mix_rJ0 = np.zeros(num_steps + 1)
+mix_rh1 = np.zeros(num_steps + 1)
+mix_rJ1 = np.zeros(num_steps + 1)
+potts_rh = np.zeros(num_steps + 1)
+potts_rJ = np.zeros(num_steps + 1)
+
+## the correlations are computed here from the stored parameters, in the zero-sum
+## gauge (compute_pearsonr), rather than read from the values logged during training
+with open(f"./data/seqs_L_{L}_K_{K}_n_{n}.pkl", "rb") as f:
+    true_params = pickle.load(f)["params"]
+for step in range(num_steps + 1):
+    with open(
+        f"./output/{mix_dir}/seed_{mix_best_seed}/models/step_{step}.pkl", "rb"
+    ) as f:
+        d = pickle.load(f)
+    p0 = jtu.tree_map(lambda x: x[0], d["params"])
+    p1 = jtu.tree_map(lambda x: x[1], d["params"])
+    mix_rh0[step], mix_rJ0[step] = compute_pearsonr(p0, true_params)
+    mix_rh1[step], mix_rJ1[step] = compute_pearsonr(p1, true_params)
+
+    with open(f"./output/{potts_dir}/seed_0/models/step_{step}.pkl", "rb") as f:
+        d = pickle.load(f)
+    potts_rh[step], potts_rJ[step] = compute_pearsonr(d["params"], true_params)
+
+    if step % 100 == 0:
+        print(f"  step {step}/{num_steps}", flush=True)
+
+os.makedirs("./output/comparison", exist_ok=True)
+
+MIX_COLOR = "tab:blue"
+POTTS_COLOR = "tab:orange"
+
+# ── Combined 1×3 figure ───────────────────────────────────────────────────────
+fig, (ax_ll, ax_corr0, ax_corr1) = plt.subplots(1, 3, figsize=(16, 4.5))
+
+# ── Panel (a): train + validation ΔLL ───────────────────────────────────────────────
+# color = model,  linestyle = train (dashed) / validation (solid)
+ax_ll.plot(
+    steps,
+    mix_train,
+    color="black",
+    linestyle=(0, (4, 2)),
+    label="Potts mixture (train)",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_ll.plot(
+    steps,
+    mix_val,
+    color="black",
+    linestyle="-",
+    label="Potts mixture (validation)",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_ll.plot(
+    steps,
+    potts_train,
+    color="gray",
+    linestyle=(0, (4, 2)),
+    label="Potts (train)",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_ll.plot(
+    steps,
+    potts_val,
+    color="gray",
+    linestyle="-",
+    label="Potts (validation)",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_ll.plot(
+    mix_best_step, mix_val[mix_best_step], "o", color="black", markersize=7, zorder=5
+)
+ax_ll.plot(
+    potts_best_step,
+    potts_val[potts_best_step],
+    "o",
+    color="black",
+    markersize=7,
+    zorder=5,
+)
+ax_ll.set_xlabel("Number of steps")
+ax_ll.set_ylabel(r"Log-likelihood")
+ax_ll.legend(fontsize=12)
+
+# ── Panel (b): component 0 — h0/J0 vs true θ ─────────────────────────────────
+ax_corr0.plot(
+    steps,
+    mix_rJ0,
+    color="tab:blue",
+    linestyle="-",
+    label=r"Potts mixture $r_{J_0}$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr0.plot(
+    steps,
+    mix_rh0,
+    color="tab:blue",
+    linestyle=(0, (4, 2)),
+    label=r"Potts mixture $r_{h_0}$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr0.plot(
+    steps,
+    potts_rJ,
+    color="gray",
+    linestyle="-",
+    label=r"Potts $r_J$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr0.plot(
+    steps,
+    potts_rh,
+    color="gray",
+    linestyle=(0, (4, 2)),
+    label=r"Potts $r_h$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr0.plot(
+    mix_best_step, mix_rJ0[mix_best_step], "o", color="black", markersize=7, zorder=5
+)
+ax_corr0.plot(
+    mix_best_step, mix_rh0[mix_best_step], "o", color="black", markersize=7, zorder=5
+)
+ax_corr0.plot(
+    potts_best_step,
+    potts_rJ[potts_best_step],
+    "o",
+    color="black",
+    markersize=7,
+    zorder=5,
+)
+ax_corr0.plot(
+    potts_best_step,
+    potts_rh[potts_best_step],
+    "o",
+    color="black",
+    markersize=7,
+    zorder=5,
+)
+ax_corr0.set_xlabel("Number of steps")
+ax_corr0.set_ylabel("Pearson correlation \n coefficient")
+ax_corr0.set_ylim(-0.15, 1.05)
+ax_corr0.legend(fontsize=12, ncol=2, loc="lower right")
+
+# ── Panel (c): component 1 — h1/J1 vs true θ ─────────────────────────────────
+ax_corr1.plot(
+    steps,
+    mix_rJ1,
+    color="tab:orange",
+    linestyle="-",
+    label=r"Potts mixture $r_{J_1}$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr1.plot(
+    steps,
+    mix_rh1,
+    color="tab:orange",
+    linestyle=(0, (4, 2)),
+    label=r"Potts mixture $r_{h_1}$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr1.plot(
+    steps,
+    potts_rJ,
+    color="gray",
+    linestyle="-",
+    label=r"Potts $r_J$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr1.plot(
+    steps,
+    potts_rh,
+    color="gray",
+    linestyle=(0, (4, 2)),
+    label=r"Potts $r_h$",
+    alpha=0.7,
+    lw=1.5,
+)
+ax_corr1.plot(
+    mix_best_step, mix_rJ1[mix_best_step], "o", color="black", markersize=7, zorder=5
+)
+ax_corr1.plot(
+    mix_best_step, mix_rh1[mix_best_step], "o", color="black", markersize=7, zorder=5
+)
+ax_corr1.plot(
+    potts_best_step,
+    potts_rJ[potts_best_step],
+    "o",
+    color="black",
+    markersize=7,
+    zorder=5,
+)
+ax_corr1.plot(
+    potts_best_step,
+    potts_rh[potts_best_step],
+    "o",
+    color="black",
+    markersize=7,
+    zorder=5,
+)
+ax_corr1.set_xlabel("Number of steps")
+ax_corr1.set_ylabel("Pearson correlation \n coefficient")
+ax_corr1.set_ylim(-0.15, 1.05)
+ax_corr1.legend(fontsize=12, ncol=2, loc="lower right")
+
+
+plt.tight_layout()
+
+out = f"./output/comparison/comparison_L{L}_n{n}"
+if args.si_row:
+    for ax, mix_color in zip(
+        (ax_ll, ax_corr0, ax_corr1), ("black", "tab:blue", "tab:orange")
+    ):
+        for line in ax.get_lines():
+            lab = line.get_label()
+            if lab.startswith("Potts mixture"):
+                line.set_color(mix_color)
+                line.set_alpha(1)
+                line.set_linewidth(3)
+            elif lab.startswith("Potts"):
+                line.set_color("0.6")
+                line.set_alpha(1)
+                line.set_linewidth(3)
+        ## redraw the legend so its handles take the new colors
+        ax.legend(fontsize=12, ncol=1 if ax is ax_ll else 2, loc="lower right")
+    for ax, label in zip([ax_ll, ax_corr0, ax_corr1], args.si_row):
+        ax.text(
+            -0.12,
+            1.02,
+            label,
+            transform=ax.transAxes,
+            fontsize=20,
+            fontweight="bold",
+            va="bottom",
+            ha="left",
+        )
+    out += "_si_row"
+
+plt.savefig(out + ".png", dpi=150, bbox_inches="tight")
+plt.savefig(out + ".pdf", bbox_inches="tight")
+plt.savefig(out + ".eps", bbox_inches="tight")
+print(f"Saved {out}.png / .pdf / .eps")
+plt.close()
