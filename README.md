@@ -5,11 +5,10 @@ Code and inputs to reproduce the results of
 > J. Drohan, C. Wong, X. Ding. *Disentangling coevolutionary signals of alternative
 > protein folds with Potts mixture models.*
 
-This repository is a snapshot of the code used for the paper. The `pottsmix`
-package itself (Potts energies, Gibbs sampling, the EM gradient step, MBAR free
-energies, MSA processing) is in `src/pottsmix/`; the maintained version is at
-[PottsMixtureModel](https://github.com/DingGroup/PottsMixtureModel) and on PyPI as
-`pottsmix`.
+This repository holds the `pottsmix` package (Potts energies, Gibbs sampling, the EM
+gradient step, MBAR free energies, MSA processing) in `src/pottsmix/`, also published
+on PyPI as `pottsmix`, and the scripts that produce every result of the paper in
+`examples/`.
 
 The input data are included in this repository. Fitted models, Gibbs samples, sub-MSAs
 and AlphaFold2 predictions (hundreds of GB) are not distributed; the scripts regenerate
