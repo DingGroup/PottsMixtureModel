@@ -6,6 +6,42 @@ KaiB family MSA and tests, with AlphaFold2 (through ColabFold) and the MSA
 Transformer, whether the sequences most like each component favor one of the
 two folds.
 
+## Figures and scripts
+
+Scripts are in `script/` and run from this directory.
+
+Core pipeline: `01_prep_msa` → `02_train_pottsmix` (seeds 0–9) → `04_evaluate_pottsmix`
+→ `06_rank_sequences` / `06_generate_msa` / `06_generate_simulated_msa` →
+`07_colabfold.sh` (ColabFold 1.5.5); single Potts model with `03_train_potts.py
+--l2_h 1e-4 --l2_J 1e-3`; tree with `12_build_tree` → `12_iqtree.sh` → `12_tree_stats`.
+
+| Item | Script |
+|---|---|
+| Fig. 2b,c | `08_plot_energy_scatter.py` |
+| Fig. 2d, Supplementary Fig. 6 | `05_plot_pottsmix.py` |
+| Coupling contact counts (Fig. 2, Supplementary Table 3) | `08_plot_potts.py --l2_h 1e-4 --l2_J 1e-3` (selects the step of the single Potts model) → `35_coupling_contacts.py` |
+| Fig. 3a,c,d,f | `08_plot_msa_transformer.py` |
+| Fig. 3b,e | `08_plot_contact_precision.py` |
+| Fig. 3g,h | `08_plot_rmsd.py` |
+| Fig. 4a | `13_write_control_msas.py` → `07_colabfold.sh` → `14_summarize_af2_controls.py` → `33_plot_af2_grid.py` |
+| Fig. 4b | `11_msat_identity_controls.py`, `11_msat_clade_controls.py`, `25_msat_cluster_replicates.py` → `16_plot_controls.py --with_independent` |
+| Fig. 4c | `22_independent_site_mixture.py --n_starts 50` → `28_plot_delta_is_vs_potts.py` |
+| Fig. 4d | `23_independent_site_msas.py` → `07_colabfold.sh` → `24_summarize_independent_site_af2.py`, `08_plot_rmsd.py --cluster0 --compare` |
+| Fig. 4e, Supplementary Fig. 13b | `12_plot_tree.py` |
+| Supplementary Fig. 7 | `08_plot_potts.py` (penalized single Potts run) |
+| Supplementary Fig. 8 | `13_write_control_msas.py --set random_subsets` → `07_colabfold.sh` → `14_summarize_af2_controls.py --set random_subsets` → `32_plot_random_subsets.py` (commands in its docstring) |
+| Supplementary Fig. 9 | `34_msat_clade_sweep.py` → `34_plot_clade_sweep.py` |
+| Supplementary Fig. 10 | `08_plot_contact_precision.py` (all seeds) → `19_plot_precision_all_seeds.py` |
+| Supplementary Fig. 11 | `10_summarize_seeds_af2.py` |
+| Supplementary Fig. 12 | `18_plot_delta_vs_identity.py` |
+| Supplementary Fig. 13a | `20_plot_delta_seed_pair.py --seeds 3 9` |
+| Supplementary Fig. 14 | `16_plot_controls.py --seed 9` |
+| Supplementary Table 1 | `22_independent_site_mixture.py`, `24_summarize_independent_site_af2.py`, `25_msat_cluster_replicates.py` |
+| Supplementary Table 2, grouping of the ten fits | `36_group_fits.py --seeds 2 3 4 5 7 9 6 8 0 1 --align_to 3` |
+| Tree numbers (large clade, overlaps of the two models' rankings, near-query sequences) | `37_tree_numbers.py` |
+
+Structure images (Figs. 2a, 3g,h) were rendered with ChimeraX.
+
 ## Inputs
 
 `data/` holds everything the workflow starts from:
@@ -31,16 +67,12 @@ once before submitting jobs:
 uv sync --group examples --group gpu --extra triton
 ```
 
-The training and folding scripts carry SBATCH headers for the Tufts HPC
-cluster; adjust the partition, QOS, GPU, and time lines for other clusters.
+Four scripts are submitted with `sbatch` and carry SBATCH headers for the Tufts
+HPC cluster. They are `02_train_pottsmix.py` and `03_train_potts.py` (training),
+`07_colabfold.sh` (folding, as an array job) and `12_iqtree.sh` (tree). Adjust
+the headers for other clusters.
 The training scripts run through `uv run` via their shebang, so `uv` must be on
 `PATH` in the job environment.
-
-| Script | Partition / QOS | GPUs | Time limit |
-|---|---|---|---|
-| `02_train_pottsmix.py` | `gpu` / `normal` | 1 L40S | 1 day |
-| `03_train_potts.py` | `dinglab` / `normal-contrib` | 1 | 7 days |
-| `07_colabfold.sh` | `dinglab`, `gpu`, or `preempt`, whichever starts first | 1 per array task | 30 min per task |
 
 Run the other steps on a GPU node, e.g. in an interactive session (`salloc`).
 On a node without a GPU, JAX prints a harmless "Jax plugin configuration error"

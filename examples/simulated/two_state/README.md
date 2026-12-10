@@ -21,15 +21,11 @@ same time:
 uv sync --group examples --group gpu --extra triton
 ```
 
-The two training scripts carry SBATCH headers specific for the Tufts HPC cluster
-and run through `uv run --group examples --group gpu --extra triton` via their
-shebang, so `uv` must be on `PATH` in the job environment. Adjust the partition,
-QOS, GPU, and time lines for your own environment.
-
-| Script | Partition / QOS | GPUs | Time |
-|---|---|---|---|
-| `02_train_pottsmix.py` | `gpu` / `normal` | 1 L40S | 12 h |
-| `03_train_potts.py` | `dinglab` / `normal-contrib` | 1 | 6 h |
+The two training scripts, `02_train_pottsmix.py` and `03_train_potts.py`, are
+submitted with `sbatch` and carry SBATCH headers for the Tufts HPC cluster. They
+run through `uv run --group examples --group gpu --extra triton` via their
+shebang, so `uv` must be on `PATH` in the job environment. Adjust the headers
+for your own cluster.
 
 Run the other steps on a compute node rather than a login node, e.g. inside
 an interactive session (`salloc`).

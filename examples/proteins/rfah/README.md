@@ -8,6 +8,34 @@ Transformer, whether the sequences most like each component favor one of the
 two folds. It also compares the predictions with an intermediate CTD
 structure.
 
+## Figures and scripts
+
+Scripts are in `script/` and run from this directory.
+
+Core pipeline as for [KaiB](../kaib/README.md), plus `12_build_tree` → `12_tree_stats` (component
+preferences of all seeds), `29_family_annotation` (paralog families, via the UniProt
+ID-mapping service, cached) and `37_orient_by_family` (component labels).
+
+| Item | Script |
+|---|---|
+| Fig. 5b, Supplementary Fig. 15a,b | `05_plot_pottsmix.py --seed 9` |
+| Fig. 5c,d | `08_plot_rmsd_intermediate.py --seed 9` |
+| Fig. 5e (contacts) | `08_plot_intermediate_contacts.py --seed 9` |
+| Fig. 5f | `13_write_control_msas.py` → `07_colabfold.sh` → `14_summarize_af2_controls.py` → `32_plot_random_grid.py` |
+| Supplementary Fig. 15c,d | `08_plot_energy_scatter.py --seed 9` |
+| Supplementary Fig. 16 | `08_plot_contact_precision.py` (all seeds) → `19_plot_precision_all_seeds.py` |
+| Supplementary Fig. 17 | `10_summarize_seeds_af2.py` |
+| Supplementary Fig. 18 | `30_family_controls.py` → `07_colabfold.sh` → `14_summarize_af2_controls.py` → `36_plot_family_controls.py` |
+| Supplementary Fig. 19, Supplementary Table 6 | `09_predict_shifts.py` (Reduce, SPARTA+) → `09_plot_shifts.py --seed 9 --no_title --no_dssp`, `09_shift_table.py` (the table in the Supplementary Information keeps 5 of its 8 rows per state) |
+| Supplementary Fig. 20 | `09_predict_shifts.py` → `09_plot_shift_errors.py --seed 9` |
+| Screen of the transient-fold predictions for the chemical-shift comparison | `09_select_transient_model.py` |
+| J₁ top pairs that are transient contacts (Fig. 5e, Results) | `41_transient_pairs.py` |
+| Coupling contact counts, NusG fractions (Supplementary Table 5) | `37_orient_by_family.py`; `08_plot_potts.py --l2_h 1e-4 --l2_J 1e-3` → `35_coupling_contacts.py --flips output/pottsmix/orient_nusg.tsv` |
+| AUC of NusG against RfaH (Supplementary Table 5) | `40_family_auc.py` |
+| Supplementary Table 4, grouping of the ten fits | `39_group_fits.py --seeds 9 1 6 0 5 7 8 2 3 4 --flips output/pottsmix/orient_nusg.tsv` |
+
+Structure images (Figs. 5a,e) were rendered with ChimeraX.
+
 ## Inputs
 
 `data/` holds everything the workflow starts from:
@@ -50,16 +78,12 @@ once before submitting jobs:
 uv sync --group examples --group gpu --extra triton
 ```
 
-The training and folding scripts carry SBATCH headers for the Tufts HPC
-cluster; adjust the partition, QOS, GPU, and time lines for other clusters.
+Three scripts are submitted with `sbatch` and carry SBATCH headers for the Tufts
+HPC cluster. They are `02_train_pottsmix.py` and `03_train_potts.py` (training)
+and `07_colabfold.sh` (folding, as an array job). Adjust the headers for other
+clusters.
 The training scripts run through `uv run` via their shebang, so `uv` must be on
 `PATH` in the job environment.
-
-| Script | Partition / QOS | GPUs | Time limit |
-|---|---|---|---|
-| `02_train_pottsmix.py` | `gpu` / `normal` | 1 L40S | 1 day |
-| `03_train_potts.py` | `dinglab` / `normal-contrib` | 1 | 7 days |
-| `07_colabfold.sh` | `dinglab`, `gpu`, or `preempt`, whichever starts first | 1 per array task | 30 min per task |
 
 Run the other steps on a GPU node, e.g. in an interactive session (`salloc`).
 On a node without a GPU, JAX prints a harmless "Jax plugin configuration error"

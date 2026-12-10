@@ -19,3 +19,24 @@ This is because it is much easier to get stuck in a poor local maximum when
 training a mixture than when training a single Potts model.
 Because the model is small, the local maximum issue is moderate and the EM algorithm
 converges to good solutions for all seeds.
+
+## Figures and scripts
+
+The simulated alignments are not included; `01_generate_data.py` of each example
+writes them to its `data/` directory.
+
+Pipelines in `two_state/`, `single_state/` and `two_state_coupling/`:
+`01_generate_data` → `02_train_pottsmix` (seeds 0–4) → `03_train_potts` →
+`04_evaluate_*` → `05_plot_*`.
+
+| Item | Script |
+|---|---|
+| Fig. 1b–h, Supplementary Fig. 1 | `plot_figure1.py` (panel a is a drawing) |
+| Ranking ρ and clustering accuracies | `ranking_accuracy.py` (`ranking_accuracy.tsv`) |
+| Supplementary Fig. 2 | `two_state/script/05_plot_comparison.py --si_row abc`, `single_state/script/05_plot_comparison.py --si_row def` |
+| Supplementary Fig. 3 | `single_state/script/05_plot_pottsmix.py` |
+| Supplementary Fig. 4, validation log-likelihoods | `plot_components_si.py` |
+| Supplementary Fig. 5 | `two_state_coupling/script/05_plot_pottsmix.py` |
+
+The independent-site mixture of the simulated alignments is fitted by
+`mixture_comparison.py`, which the plotting scripts import.

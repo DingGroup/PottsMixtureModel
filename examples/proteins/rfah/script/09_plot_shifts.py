@@ -71,6 +71,14 @@ parser = argparse.ArgumentParser(
 parser.add_argument(
     "--seed", type=int, required=True, help="random seed of the PottsMix run"
 )
+parser.add_argument(
+    "--no_dssp",
+    action="store_true",
+    help="draw all points in one color, without the DSSP secondary-structure coloring",
+)
+parser.add_argument(
+    "--no_title", action="store_true", help="omit the figure title and the panel titles, which repeat the axis labels (SI figure)"
+)
 MIXTURE.add_arguments(parser)
 args = parser.parse_args()
 
@@ -104,7 +112,9 @@ def plot_set(labels, secondary):
             rs.append(r)
             rmses.append(rmse)
             points.append((x, y))
-            colors = [SS_COLORS[ss_model[r]] for r in res]
+            colors = (
+                "0.3" if args.no_dssp else [SS_COLORS[ss_model[r]] for r in res]
+            )
             ax.scatter(x, y, s=48, alpha=0.6, c=colors)
 
         ## one pair of limits and ticks for both axes, spanning every point
@@ -122,7 +132,8 @@ def plot_set(labels, secondary):
 
         ax.set_xlabel(f"Experimental {sym} {atom_label} (ppm)", fontsize=18)
         ax.set_ylabel(f"Computed {sym} {atom_label} (ppm)", fontsize=18)
-        ax.set_title(atom_label, fontsize=12)
+        if not args.no_title:
+            ax.set_title(atom_label, fontsize=12)
         ax.tick_params(labelsize=17)
         ax.text(
             0.03,
@@ -143,21 +154,36 @@ def plot_set(labels, secondary):
         if len(labels) == 1
         else f"{len(labels)} models (R, RMSE: median over models)"
     )
-    fig.suptitle(
-        f"SPARTA+ predicted vs BMRB 52719 (state B)\n{kind} -- {who}",
-        fontsize=13,
-        y=1.01,
-    )
+    if not args.no_title:
+        fig.suptitle(
+            f"SPARTA+ predicted vs BMRB 52719 (state B)\n{kind} -- {who}",
+            fontsize=13,
+            y=1.01,
+        )
     fig.tight_layout()
-    fig.legend(
-        handles=[Patch(color=SS_COLORS[k], label=SS_NAMES[k]) for k in SS_COLORS],
-        title="DSSP, in the model",
-        loc="upper left",
-        bbox_to_anchor=(1.0, 0.95),
-        frameon=False,
-        fontsize=13,
-        title_fontsize=13,
-    )
+    handles = [Patch(color=SS_COLORS[k], label=SS_NAMES[k]) for k in SS_COLORS]
+    if args.no_dssp:
+        pass  ## no coloring, so no legend
+    elif args.no_title:
+        ## SI figure: inside the top-right panel, in its empty lower-right corner
+        axes.flat[1].legend(
+            handles=handles,
+            title="DSSP, in the model",
+            loc="lower right",
+            frameon=False,
+            fontsize=12,
+            title_fontsize=12,
+        )
+    else:
+        fig.legend(
+            handles=handles,
+            title="DSSP, in the model",
+            loc="upper left",
+            bbox_to_anchor=(1.0, 0.95),
+            frameon=False,
+            fontsize=13,
+            title_fontsize=13,
+        )
     tag = labels[0].replace(" ", "_") if len(labels) == 1 else f"{len(labels)}models"
     out_prefix = (
         f"{nmr_dir}/sparta_vs_52719-{tag}-{'secondary' if secondary else 'raw'}"
