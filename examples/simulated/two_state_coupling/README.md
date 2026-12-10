@@ -17,6 +17,11 @@ uv run --group examples --group gpu python script/04_evaluate_pottsmix.py --L 10
 uv run --group examples --group gpu python script/05_plot_pottsmix.py --L 10 --num_train_seqs 30000   # Supplementary Fig. 5
 ```
 
+The training script, `02_train_pottsmix.py`, is submitted with `sbatch` and carries
+SBATCH headers for the Tufts HPC cluster. It runs through
+`uv run --group examples --group gpu --extra triton` via its shebang, so `uv` must
+be on `PATH` in the job environment. Adjust the headers for your own cluster.
+
 The independent-site mixture of this alignment (Fig. 1h, Supplementary Fig. 4e–h)
 is fitted by `../mixture_comparison.py`, which `../plot_figure1.py` and
 `../plot_components_si.py` call.
